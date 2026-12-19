@@ -592,7 +592,7 @@ body.mopen #left{opacity:0;pointer-events:none}
 <div id="vlib" class="vmodal" role="dialog" aria-modal="true" aria-labelledby="vlibT">
   <div class="vcard">
     <div class="v-h"><span class="ic">🎬</span><div><b id="vlibT">مكتبة الفيديوهات</b><small id="vlibSub">فيديوهات تعليمية مرتبطة بالإنعاش القلبي الرئوي</small></div><span class="sp"></span><button class="x" id="vlibX" aria-label="إغلاق">×</button></div>
-    <div class="v-bar"><button class="btn pri" id="vAddBtn" type="button">➕ إضافة فيديو</button><button class="btn" id="vExpBtn" type="button" title="يحفظ القائمة في ملف videos.js">💾 تصدير القائمة</button><button class="btn" id="vImpBtn" type="button">📥 استيراد</button><input type="file" id="vImpFile" accept=".js,.json,.txt" hidden></div>
+    <div class="v-bar"><button class="btn pri" id="vAddBtn" type="button">➕ إضافة فيديو</button><button class="btn" id="vExpBtn" type="button" title="يحفظ القائمة في ملف videos.js">💾 تصدير القائمة</button><button class="btn" id="vImpBtn" type="button">📥 استيراد</button><button class="btn" id="vLinkBtn" type="button" title="اختر ملف models/videos.js مرة واحدة ليُحدَّث تلقائياً مع كل إضافة أو حذف">🔗 ربط ملف videos.js</button><small id="vLinkMsg" style="opacity:.7;align-self:center"></small><input type="file" id="vImpFile" accept=".js,.json,.txt" hidden></div>
     <div class="v-grid" id="vGrid"></div>
   </div>
 </div>
@@ -1660,7 +1660,25 @@ function save(a){mem=a.slice();try{const j=JSON.stringify(a);localStorage.setIte
   const s=new Set(a.map(v=>v.url)),d=rd(KEYD).filter(u=>!s.has(u));
   (Array.isArray(window.CPR_VIDEOS)?window.CPR_VIDEOS:[]).forEach(v=>{if(v&&v.url&&!s.has(v.url)&&!d.includes(v.url))d.push(v.url)});
   try{localStorage.setItem(KEYD,JSON.stringify(d))}catch(e){}
-  if(!storeOK)alert('تنبيه: هذا المتصفح لا يسمح بحفظ القائمة بشكل دائم. اضغط «تصدير القائمة» واحفظ الملف داخل مجلد models باسم videos.js لتبقى الروابط محفوظة.')}
+  writeFile(a);
+  if(!storeOK&&!fh)alert('تنبيه: هذا المتصفح لا يسمح بحفظ القائمة بشكل دائم. اضغط «تصدير القائمة» واحفظ الملف داخل مجلد models باسم videos.js لتبقى الروابط محفوظة.')}
+/* ---- الربط التلقائي بملف models/videos.js (كروم / إيدج) ---- */
+const FSA=typeof window.showOpenFilePicker==='function';
+let fh=null;
+const idb=()=>new Promise((res,rej)=>{const r=indexedDB.open('cpr_vid_fs',1);r.onupgradeneeded=()=>r.result.createObjectStore('h');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
+const idbGet=async()=>{try{const d=await idb();return await new Promise(r=>{const q=d.transaction('h').objectStore('h').get('vf');q.onsuccess=()=>r(q.result||null);q.onerror=()=>r(null)})}catch(e){return null}};
+const idbSet=async h=>{try{const d=await idb();d.transaction('h','readwrite').objectStore('h').put(h,'vf')}catch(e){}};
+function fileText(a){return '/* قائمة فيديوهات مكتبة الإنعاش — تُحدَّث تلقائياً من الصفحة */\nwindow.CPR_VIDEOS='+JSON.stringify(a.map(v=>({id:v.id,name:v.name,url:v.url,added:v.added})),null,1)+';\n'}
+async function writeFile(a){
+  try{if(!FSA)return;if(!fh)fh=await idbGet();if(!fh){setLinkUI();return}
+    let pm=await fh.queryPermission({mode:'readwrite'});if(pm!=='granted')pm=await fh.requestPermission({mode:'readwrite'});
+    if(pm!=='granted'){setLinkUI('اسمح بالكتابة على videos.js');return}
+    const w=await fh.createWritable();await w.write(fileText(a));await w.close();setLinkUI('تم تحديث videos.js ✓')}
+  catch(e){setLinkUI('تعذّر الكتابة في videos.js')}}
+function setLinkUI(msg){const b=$('vLinkBtn');if(!b)return;if(!FSA){b.style.display='none';return}
+  b.textContent=fh?'🔗 مرتبط بـ videos.js':'🔗 ربط ملف videos.js';$('vLinkMsg').textContent=msg||''}
+async function linkFile(){try{const [h]=await showOpenFilePicker({multiple:false,types:[{description:'videos.js',accept:{'text/javascript':['.js']}}]});
+  if((await h.requestPermission({mode:'readwrite'}))!=='granted')return;fh=h;await idbSet(h);await writeFile(load());render()}catch(e){}}
 function exportList(){const a=load().map(v=>({id:v.id,name:v.name,url:v.url,added:v.added}));
   const txt='/* قائمة فيديوهات مكتبة الإنعاش — ضع هذا الملف داخل مجلد models بجانب index.html */\nwindow.CPR_VIDEOS='+JSON.stringify(a,null,1)+';\n';
   const b=new Blob([txt],{type:'text/javascript'}),u=URL.createObjectURL(b),l=document.createElement('a');l.href=u;l.download='videos.js';document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),2000)}
@@ -1734,6 +1752,8 @@ $('vaddForm').addEventListener('submit',e=>{e.preventDefault();
 $('vaddX').onclick=()=>hide('vadd');$('vaddCancel').onclick=()=>hide('vadd');
 $('vAddBtn').onclick=startAdd;
 $('vExpBtn').onclick=exportList;
+$('vLinkBtn').onclick=()=>askPass(linkFile);
+idbGet().then(h=>{fh=h;setLinkUI()});
 $('vImpBtn').onclick=()=>askPass(()=>$('vImpFile').click());
 $('vImpFile').onchange=e=>{const f=e.target.files[0];if(f)importList(f);e.target.value=''};
 
