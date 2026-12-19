@@ -11,6 +11,7 @@
 <script src="models/lib/GLTFLoader.js"></script>
 <script src="models/lib/meshopt_decoder.js"></script>
 <script src="models/body.js"></script>
+<script src="models/videos.js" onerror="void 0"></script>
 <style>
 #ovr{display:none!important}
 /* ==========================================================
@@ -591,7 +592,7 @@ body.mopen #left{opacity:0;pointer-events:none}
 <div id="vlib" class="vmodal" role="dialog" aria-modal="true" aria-labelledby="vlibT">
   <div class="vcard">
     <div class="v-h"><span class="ic">🎬</span><div><b id="vlibT">مكتبة الفيديوهات</b><small id="vlibSub">فيديوهات تعليمية مرتبطة بالإنعاش القلبي الرئوي</small></div><span class="sp"></span><button class="x" id="vlibX" aria-label="إغلاق">×</button></div>
-    <div class="v-bar"><button class="btn pri" id="vAddBtn" type="button">➕ إضافة فيديو</button></div>
+    <div class="v-bar"><button class="btn pri" id="vAddBtn" type="button">➕ إضافة فيديو</button><button class="btn" id="vExpBtn" type="button" title="يحفظ القائمة في ملف videos.js">💾 تصدير القائمة</button><button class="btn" id="vImpBtn" type="button">📥 استيراد</button><input type="file" id="vImpFile" accept=".js,.json,.txt" hidden></div>
     <div class="v-grid" id="vGrid"></div>
   </div>
 </div>
@@ -1645,8 +1646,27 @@ const $=id=>document.getElementById(id);
 let unlocked=false,mem=[];               // unlocked: تبقى مفتوحة حتى إعادة تحميل الصفحة
 
 /* ---------- التخزين ---------- */
-function load(){try{const a=JSON.parse(localStorage.getItem(KEY)||'[]');return Array.isArray(a)?a.filter(v=>v&&v.name&&v.url):[]}catch(e){return mem.slice()}}
-function save(a){mem=a.slice();try{localStorage.setItem(KEY,JSON.stringify(a))}catch(e){}}
+const KEY2='cpr_video_library_bak',KEYD='cpr_video_deleted';
+let storeOK=true;
+const ok=v=>v&&v.name&&v.url;
+function rd(k){try{const a=JSON.parse(localStorage.getItem(k)||'[]');return Array.isArray(a)?a:[]}catch(e){return []}}
+function load(){
+  let a=rd(KEY).filter(ok);if(!a.length)a=rd(KEY2).filter(ok);      // نسخة احتياطية إن فُقد المفتاح الأول
+  if(!a.length&&mem.length)a=mem.slice();
+  const del=rd(KEYD),seen=new Set(a.map(v=>v.url));
+  (Array.isArray(window.CPR_VIDEOS)?window.CPR_VIDEOS:[]).filter(ok).forEach(v=>{if(!seen.has(v.url)&&!del.includes(v.url)){a.push(v);seen.add(v.url)}});  // قائمة models/videos.js المرافقة للملف
+  return a}
+function save(a){mem=a.slice();try{const j=JSON.stringify(a);localStorage.setItem(KEY,j);localStorage.setItem(KEY2,j);storeOK=localStorage.getItem(KEY)===j}catch(e){storeOK=false}
+  const s=new Set(a.map(v=>v.url)),d=rd(KEYD).filter(u=>!s.has(u));
+  (Array.isArray(window.CPR_VIDEOS)?window.CPR_VIDEOS:[]).forEach(v=>{if(v&&v.url&&!s.has(v.url)&&!d.includes(v.url))d.push(v.url)});
+  try{localStorage.setItem(KEYD,JSON.stringify(d))}catch(e){}
+  if(!storeOK)alert('تنبيه: هذا المتصفح لا يسمح بحفظ القائمة بشكل دائم. اضغط «تصدير القائمة» واحفظ الملف داخل مجلد models باسم videos.js لتبقى الروابط محفوظة.')}
+function exportList(){const a=load().map(v=>({id:v.id,name:v.name,url:v.url,added:v.added}));
+  const txt='/* قائمة فيديوهات مكتبة الإنعاش — ضع هذا الملف داخل مجلد models بجانب index.html */\nwindow.CPR_VIDEOS='+JSON.stringify(a,null,1)+';\n';
+  const b=new Blob([txt],{type:'text/javascript'}),u=URL.createObjectURL(b),l=document.createElement('a');l.href=u;l.download='videos.js';document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),2000)}
+function importList(f){const r=new FileReader();r.onload=()=>{try{let t=String(r.result);const i=t.indexOf('[');const arr=JSON.parse(t.slice(i,t.lastIndexOf(']')+1));
+  const cur=load(),seen=new Set(cur.map(v=>v.url));let n=0;arr.filter(ok).forEach(v=>{if(!seen.has(v.url)&&parse(v.url)){cur.push({id:v.id||Date.now().toString(36)+Math.random().toString(36).slice(2,6),name:v.name,url:v.url,added:v.added||Date.now()});seen.add(v.url);n++}});
+  save(cur);render();alert('تم استيراد '+n+' فيديو.')}catch(e){alert('تعذّر قراءة الملف.')}};r.readAsText(f)}
 
 /* ---------- تحليل الرابط إلى مشغّل ---------- */
 function parse(u){
@@ -1713,6 +1733,9 @@ $('vaddForm').addEventListener('submit',e=>{e.preventDefault();
   const a=load();a.push(v);save(a);render();hide('vadd');play(v)});          // يُعرض الفيديو فور الحفظ
 $('vaddX').onclick=()=>hide('vadd');$('vaddCancel').onclick=()=>hide('vadd');
 $('vAddBtn').onclick=startAdd;
+$('vExpBtn').onclick=exportList;
+$('vImpBtn').onclick=()=>askPass(()=>$('vImpFile').click());
+$('vImpFile').onchange=e=>{const f=e.target.files[0];if(f)importList(f);e.target.value=''};
 
 /* ---------- المشغّل المنبثق ---------- */
 function play(v){
