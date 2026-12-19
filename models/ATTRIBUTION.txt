@@ -1,0 +1,30 @@
+النماذج التشريحية المستخدمة في المحاكاة / Anatomical models used in this simulation
+=====================================================================================
+
+الاستخدام: تدريبي وتعليمي غير تجاري (داخل الوزارة). Non-commercial training / educational use only.
+
+المصادر (Sources)
+-----------------
+1) BodyParts3D — The Database Center for Life Science (DBCLS), CC BY-SA 2.1 Japan
+   https://lifesciencedb.jp/bp3d/
+2) Z-Anatomy — The open source atlas of anatomy, CC BY-SA 4.0
+   https://www.z-anatomy.com/
+3) 3d-anatomy (GLB conversion of the above, repo: nqwrc/3d-anatomy), CC BY-NC-SA 4.0
+   (غير تجاري — بسبب مكوّنات الأذن الداخلية والكلية في الحزمة الأصلية)
+
+ما فعلناه بالنماذج (Modifications)
+----------------------------------
+- دمج الشبكات في مجموعات (جلد، عضلات، أضلاع، قص، عمود فقري، عظام، قلب، أبهر، شرايين، أوريد، رئتان، فم وبلعوم، رغامى وقصبات، أحشاء).
+- تبسيط الشبكات (decimation) وضغطها بـ meshopt، وحذف الأعضاء التناسلية الذكرية والغدد الصغيرة والأنسجة الضامة.
+- توليد غلاف الجلد بعملية voxelization + marching cubes من حجم العضلات والعظام (ليس جزءاً من النماذج الأصلية).
+- عند إعادة التوزيع يجب الإبقاء على هذا الإسناد وترخيص CC BY-SA / CC BY-NC-SA نفسه.
+
+بنية المجلد (Folder layout)
+---------------------------
+models/body.js          النموذج مضمّن كنص base64 (يعمل بالنقر المزدوج على index.html بلا خادم)
+models/lib/GLTFLoader.js, meshopt_decoder.js   (three.js r128 examples — MIT)
+
+
+الجلد والدماغ: بيانات Z-Anatomy (CC BY-SA 4.0، مبنية على BodyParts3D) عبر مستودع authorOd/3d-anatomy-atlas (الإصدار 1.2.0). تم حذف الأعضاء التناسلية الذكرية من الجلد وإعادة بناء الغلاف.
+
+القلب والشرايين والأوردة: النموذج الذي رفعه المستخدم (angiology.glb) — مُخفَّض التفاصيل. الجلد والعظام والرئتان والأعضاء من المصادر المذكورة أعلاه.
